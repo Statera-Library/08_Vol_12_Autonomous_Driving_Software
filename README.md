@@ -5,258 +5,109 @@
 - [Statera Library Portal](https://statera-library.github.io/)
 <!-- PAI-SG-LINKS:END -->
 
-# Statera Working Group — Physical AI Knowledge Initiative
+# Autonomous Driving Software
 
 > **Repository Status: Manuscript Upload in Progress**  
 > The manuscript and technical materials for this repository are currently being prepared and uploaded. Please check back for updates.
 
+## About This Volume
+
+**Autonomous Driving Software** presents the system-level engineering foundations for autonomous ground vehicles and outdoor autonomous mobile robots (AMRs), from perception and environment interpretation through driving decisions and physically executable motion. A capable autonomy stack cannot be judged by an object detector, planner, or controller in isolation. Its performance depends on consistent sensor timing, reference frames, calibration, environmental understanding, reliable localization, behavior arbitration, kinematically feasible trajectory generation, closed-loop actuation, and supervision of failures or intended-functionality limitations. This volume organizes twelve manuscript chapters into a coherent software lifecycle and emphasizes explicit operational design domains, measurable integration contracts, degraded behavior, and traceable verification. The examples include outdoor service, patrol, and industrial mobility contexts. Concepts borrowed from automated road vehicles are presented as useful engineering references, not automatic declarations of SAE classification or road-vehicle homologation for every AMR platform.
+
+**Chapter 01 — Autonomous Driving Fundamentals** establishes the conceptual scope of an automated driving system and the division of responsibility between the operator and automation. The manuscript introduces SAE J3016 Levels 0 through 5 as a road-vehicle framework whose distinctions may help engineers reason about outdoor AMR autonomy, without implying that those levels are a formal classification for all robots. The chapter connects automation concepts with the operational design domain (ODD), supervisory intervention, fallback behavior, and deployment limits. A robot's ability to follow a route does not by itself demonstrate autonomy under every weather, traffic, terrain, or pedestrian condition. Engineering requirements should identify which environmental conditions are supported, which functions run continuously, and which events demand a minimal-risk maneuver or operator assistance. By defining scope before implementing algorithms, teams obtain a measurable basis for architectural choices, test scenarios, and operational acceptance.
+
+**Chapter 02 — AV Software Architecture** organizes the autonomous driving stack into device interfaces, synchronized sensor processing, perception, localization, environmental interpretation, behavioral decisions, trajectory generation, low-level control, and independent safety supervision. It emphasizes that timestamps, coordinate frames, calibration metadata, lifecycle management, and diagnostics form shared infrastructure across the entire pipeline. Cameras, LiDAR, radar, GNSS, IMUs, wheel encoders, and vehicle networks have different data rates and failure characteristics, yet downstream modules require a consistent estimate of the world. Well-defined contracts between software nodes should specify message validity, frame conventions, stale-data handling, resource limits, and degraded operating modes. This layered structure supports component substitution and regression testing, but integration tests must still verify end-to-end behavior under scheduling delays, partial sensor loss, and contradictory observations. The architecture is a means of controlling coupling and risk, rather than proof that any individual stack meets production safety requirements.
+
+**Chapter 03 — Sensor Processing Pipeline** follows raw measurements from device drivers through decoding, filtering, calibration, temporal synchronization, coordinate transformation, and preparation for fusion. Camera frames, LiDAR packets, radar returns, GNSS fixes, inertial readings, and odometry cannot be treated as observations of one instant simply because they arrive together. Hardware or sufficiently controlled timestamps, clock discipline, buffering, interpolation, and motion compensation are essential when the platform moves during acquisition. Sensor extrinsics and intrinsic calibration determine whether observations align in a shared vehicle frame. Invalid ranges, dropped packets, out-of-sequence messages, temperature drift, mounting vibration, and changing exposure conditions must be represented in quality metadata and health monitoring. The chapter therefore treats latency distributions, throughput, and measurement uncertainty as engineering interfaces, not afterthoughts. A carefully designed pipeline enables perception and localization modules to distinguish genuine environmental changes from artifacts introduced by acquisition and transport.
+
+**Chapter 04 — Drivable Area Estimation** studies the distinction between apparently empty space and terrain a particular robot can traverse safely. The original manuscript presents geometric ground segmentation, camera-based scene interpretation, free-space representations, occupancy information, and traversability reasoning. LiDAR height discontinuities and surface normals can identify obstacles and slopes, while image segmentation contributes appearance and semantic cues; neither modality eliminates uncertainty under occlusion or adverse conditions. Outdoor AMRs must consider vehicle dimensions, minimum ground clearance, wheel configuration, traction, surface compliance, curb height, loose terrain, standing water, and slope limits. Results should be expressed in consistent coordinates with uncertainty, confidence, and freshness information, allowing planners to reason conservatively when evidence is missing. A costmap or free-space polygon should not silently convert unobserved regions into safe routes. This chapter links sensor interpretation to physical mobility constraints and shows why traversability must be validated against actual platform behavior.
+
+**Chapter 05 — Object Detection and Tracking** addresses the perception of dynamic and static actors in three-dimensional space. Its opening section introduces Bird's-Eye View (BEV), pillar-based, and voxel-based representations that organize LiDAR and other sensor features into spatial structures suitable for learned detection. A detector may estimate object class, location, dimensions, heading, and confidence, but a planning system also needs consistent identities, velocities, trajectories, and uncertainty over time. Tracking connects detections across observations through association, prediction, and state estimation; calibration and timing errors can cause track fragmentation, false motion, or duplicate objects. Pedestrians, vehicles, bicycles, barriers, and unfamiliar objects present different motion and appearance characteristics. Engineers should assess precision and recall as well as localization error, delay, false positives, track continuity, and performance in difficult illumination or weather. Perception outputs become useful only when their latency and confidence are propagated to prediction and collision-avoidance decisions.
+
+**Chapter 06 — Behavior Planning** converts an interpreted scene and a mission objective into an explicit driving decision before a continuous trajectory is computed. The manuscript contrasts rule-based methods, learned decisions, and hybrid architectures. Typical behaviors include route following, yielding, stopping, negotiating an intersection, bypassing an obstacle, approaching a docking target, and entering a minimal-risk condition. A behavior planner consumes ego state, tracked objects, predicted movement, drivable-area constraints, map semantics, mission priority, and applicable operational rules. Finite-state machines, behavior trees, and decision logic offer traceable transitions, while learning-based methods may address complex interactions but require additional evidence of robustness and bounded behavior. Conflicting goals such as efficiency, progress, comfort, and safety should be resolved through explicit priorities. Engineers must verify transition guards, stale-information handling, operator overrides, and fallback paths, since a logically valid high-level decision can become hazardous if its environmental assumptions are incorrect.
+
+**Chapter 07 — Trajectory Generation** translates a chosen behavior into a time-parameterized motion that can be executed by steering, drive, and brake systems. The source distinguishes a geometric path from a trajectory containing timing, velocity, acceleration, curvature, and possibly jerk. Polynomial curves, splines, lattice methods, and optimization-based formulations provide different ways to produce candidate motions; the selected method must respect the platform's kinematic and dynamic constraints. For outdoor AMRs, turning geometry, steering limits, braking distance, tire-ground interaction, payload stability, and available free space affect feasibility. Candidate trajectories should be checked against static obstacles, moving-object predictions, uncertainty margins, and the expected response time of the controller. The planner also requires a defined response to sudden obstacle appearance, stale localization, actuator saturation, or a change in ODD conditions. Smooth trajectories alone are not sufficient: realizable, collision-avoiding, temporally consistent motion must be demonstrated at the vehicle interface.
+
+**Chapter 08 — Control Integration** closes the loop between planned motion and measured vehicle behavior. The manuscript begins with longitudinal and lateral control separation, where speed, acceleration, and braking are coordinated with heading, curvature, and cross-track tracking. A trajectory reference is compared with estimated pose, velocity, yaw rate, steering state, and other feedback before actuator requests are issued. This architecture must account for communication delay, sensor noise, actuator dynamics, saturation, tire or terrain conditions, and differing update rates across modules. Outdoor platforms may use differential drive, Ackermann steering, articulated steering, or independent multi-wheel steering, so control allocation and low-level interfaces must match the actual drivetrain. Supervisory limits should prevent commanded motion from exceeding validated speed, acceleration, steering, and braking envelopes. The chapter connects control laws with software contracts, watchdogs, and end-to-end testing so that an accurate simulated trajectory is not mistaken for guaranteed physical tracking performance.
+
+**Chapter 09 — Safety and Redundancy** treats safe autonomous operation as a property of the complete perception–planning–control system. It introduces SOTIF considerations alongside fault detection, runtime supervision, redundant sensing, health monitoring, watchdogs, fallback behavior, and constrained operation. Functional safety generally addresses malfunctioning electrical or electronic behavior; SOTIF examines hazards that can arise from limitations of intended functionality even without an obvious component fault. Examples include a healthy camera that becomes ineffective under glare, a correct inference runtime that misinterprets an unfamiliar object, or a planner that acts on stale localization. Redundancy is useful only when failures are sufficiently independent and inconsistencies are detected; simply adding another sensor or computer does not establish safety. The design must define diagnostic coverage, degraded modes, emergency-stop authority, communication loss behavior, and acceptable stopping distances. Evidence from tests, analysis, field observation, and hazard reasoning is required before making operational safety claims.
+
+**Chapter 10 — HD Map and Localization** explains how a structured environmental reference supports reliable vehicle pose estimation and semantically constrained route planning. The manuscript introduces NDS, OpenDRIVE, and Lanelet2 as map-format or ecosystem references and describes geometric, topological, and regulatory information such as paths, lanes, boundaries, stop locations, and right-of-way constraints. For an outdoor AMR, these concepts may be adapted to campuses, industrial sites, logistics yards, or other defined environments. Localization combines map observations with GNSS, inertial measurements, LiDAR, cameras, and wheel odometry, depending on sensor configuration and deployment needs. Coordinate reference systems, transformations, calibration, map freshness, and temporal consistency are critical when converting global route information to vehicle-local control targets. Engineers must treat localization confidence and map mismatch as inputs to operational decisions rather than assume a map is permanently correct. Route feasibility remains constrained by live obstacles and the platform's traversability characteristics.
+
+**Chapter 11 — SOTIF and Safety Validation** develops the intended-functionality safety perspective into structured evidence and test planning. Its opening material discusses ISO 21448, intended behavior, foreseeable misuse, performance limitations, and the operational design domain. Unlike fault-focused analysis alone, SOTIF asks whether functioning sensing and decision algorithms can still produce hazardous behavior in unusual, ambiguous, or insufficiently represented conditions. The chapter's engineering implications include identifying triggering conditions, classifying scenarios, defining safety constraints, examining known and unknown unsafe situations, and reducing residual risk through design changes and evidence. Scenario libraries should include occlusion, unusual objects, weather, surface conditions, interaction with pedestrians, degraded sensor quality, and the transitions at ODD boundaries. Simulation, controlled test tracks, hardware integration, and real-world data each contribute different forms of evidence; no single test environment is complete. The manuscript provides educational context, not a claim of ISO certification, regulatory approval, or validated deployment safety.
+
+**Chapter 12 — Outdoor AMR Case Studies** integrates the prior architecture in application-oriented scenarios, beginning with autonomous security patrol. A patrol AMR differs from a passenger vehicle because it combines repeated mission routes, event observation, anomaly reporting, access constraints, and remote fleet supervision. The case material describes a stack incorporating LiDAR, cameras, GNSS/RTK, IMU, odometry, localization, obstacle detection, traversability, behavior planning, trajectory generation, control, safety monitoring, and mission orchestration. Field operation additionally requires docking or charging workflows, network interruption handling, remote assistance, software updates, and secure audit trails. Operational boundaries must identify which speed, visibility, surface, weather, traffic, and pedestrian conditions are supported. A representative case should be evaluated using mission success, intervention frequency, tracking error, stopping distance, availability, and incident or near-miss evidence, along with defined failure-injection tests. These studies illustrate engineering integration patterns rather than documenting completed certification or production performance.
+
+The engineering sequence across the volume moves from **understanding the operating domain** to **representing sensor observations**, **selecting safe behaviors**, **constructing feasible trajectories**, and **executing closed-loop motion**. Each handoff should expose units, timestamps, coordinate frames, validity, confidence, delay budgets, and failure responses. Source code and models alone are insufficient: reproducible datasets, scenario coverage, logging, runtime observability, simulation evidence, hardware tests, and on-site validation are required to understand the limits of the entire system. Safety monitoring should retain the authority to reject decisions or enter a minimal-risk condition when assumptions no longer hold.
+
+Within the **Statera Library** and the **Physical AI Spider Grid (PAI-SG)**, the robotics software stack aligns with **Edge AI**, **On-Premise AI**, and **Cloud AI** responsibilities. Edge intelligence provides physically situated perception, time-critical planning, control, and safety interfaces. On-Premise AI can support simulation, fleet-specific data processing, coordinated model evaluation, and engineering validation, while Cloud AI can support large-scale model development, shared knowledge, and cross-site fleet analysis. These capabilities complement, but cannot replace, local execution and independent safety mechanisms. This repository is a technical manuscript and educational reference; its presence does not certify any product, satisfy ISO 21448 or ISO 26262 by itself, or establish that a particular robot meets regulatory or operational safety acceptance criteria.
+
+---
+
+## Chapter Directory
+
+- [Chapter 01 — Autonomous Driving Fundamentals](Chapter_01_Autonomous_Driving_Fundamentals/)
+- [Chapter 02 — AV Software Architecture](Chapter_02_AV_Software_Architecture/)
+- [Chapter 03 — Sensor Processing Pipeline](Chapter_03_Sensor_Processing_Pipeline/)
+- [Chapter 04 — Drivable Area Estimation](Chapter_04_Drivable_Area_Estimation/)
+- [Chapter 05 — Object Detection and Tracking](Chapter_05_Object_Detection_and_Tracking/)
+- [Chapter 06 — Behavior Planning](Chapter_06_Behavior_Planning/)
+- [Chapter 07 — Trajectory Generation](Chapter_07_Trajectory_Generation/)
+- [Chapter 08 — Control Integration](Chapter_08_Control_Integration/)
+- [Chapter 09 — Safety and Redundancy](Chapter_09_Safety_and_Redundancy/)
+- [Chapter 10 — HD Map and Localization](Chapter_10_HD_Map_and_Localization/)
+- [Chapter 11 — SOTIF and Safety Validation](Chapter_11_SOTIF_and_Safety_Validation/)
+- [Chapter 12 — Outdoor AMR Case Studies](Chapter_12_Outdoor_AMR_Case_Studies/)
+
+---
+
+# Statera Working Group — Physical AI Knowledge Initiative
 
 ## About This Working Group
 
-The Statera Working Group is an open technical knowledge initiative dedicated to building a systematic body of knowledge around **Physical AI, autonomous robotics, embodied intelligence, robot software, AI infrastructure, and intelligent mobility systems**.
+The **Statera Working Group** is an open technical knowledge initiative focused on **Physical AI, autonomous robotics, embodied intelligence, robot software, AI infrastructure, and intelligent mobility systems**. It develops structured technical manuscripts and engineering references that bridge fundamental research, simulation, and practical implementation.
 
-The repositories maintained under this organization are primarily structured as technical manuscripts, reference architectures, engineering studies, and conceptual books intended to explore the technologies required for the next generation of Physical AI systems.
-
-This initiative is led by **Richard Minsoo Go, Head of AI at Hills Robotics**, with a particular focus on connecting artificial intelligence research with deployable physical systems.
-
-Our objective extends beyond conventional robotics. We are exploring architectures in which robots become intelligent physical agents connected through Edge AI, On-Premise AI, foundation models, world models, simulation environments, data infrastructure, fleet intelligence, and enterprise systems.
+The **Statera Library** organizes these materials into topic-specific repositories to make engineering knowledge accessible for education, reproducible experiments, and technical collaboration. The initiative is coordinated by **Richard Minsoo Go** and encourages interdisciplinary contributions from robotics developers, software architects, autonomous-driving specialists, and AI researchers.
 
 ---
 
-## Hills Robotics
-
-**Hills Robotics** is a robotics technology company based in the Pangyo technology ecosystem in South Korea.
-
-The company originated from autonomous indoor mobile robotics and has developed technologies for autonomous navigation, intelligent mobile robots, robot management systems, and multi-robot operation.
-
-Our current technology roadmap extends significantly beyond conventional indoor AMRs.
-
-We are developing **high-performance autonomous robotic platforms capable of operating in outdoor and complex real-world environments**, where perception, localization, planning, control, multi-sensor fusion, real-time AI inference, safety, and fleet intelligence must operate as an integrated system.
-
-Hills Robotics is a startup with a compact engineering organization. Rather than attempting to compete through manufacturing scale alone, our strategy is to build highly integrated Physical AI architectures capable of connecting robotics, artificial intelligence, data infrastructure, and real-world business operations.
-
-Official Website:
-
-https://hillslogis.com/
-
----
-
-## Physical AI Spider Grid (PASG)
+## Physical AI Spider Grid (PAI-SG)
 
 ![Physical AI Spider Grid](assets/Spider_Grid.png)
 
-The **Physical AI Spider Grid (PASG)** represents our architectural vision for connecting autonomous machines, Edge AI, On-Premise AI, Cloud AI, mobility platforms, and enterprise intelligence into a unified Physical AI ecosystem.
-
-The architecture is designed around three major intelligence layers.
-
-**Edge AI** provides real-time intelligence directly on autonomous machines. Perception, sensor fusion, localization, mapping, planning, control, safety, and real-time inference are executed as close as possible to the physical system.
-
-**On-Premise AI** provides collective intelligence across robots and operational environments. High-performance GPU computing, data lakes, digital twins, simulation, training, fleet orchestration, robot management systems, and enterprise integration can be consolidated into what we describe as an **Intelligence Cabinet**.
-
-**Cloud AI** extends the architecture toward foundation models, global learning, cross-domain knowledge, large-scale model development, and distributed intelligence.
-
-The objective is not merely to build another generation of mobile robots.
-
-We intend to push **Edge AI and On-Premise AI toward the practical frontier of contemporary artificial intelligence**, while maintaining the deterministic control, reliability, safety, latency, and operational constraints required by real physical systems.
-
-Physical AI becomes substantially more valuable when intelligence is connected to actual business problems. Therefore, PASG is designed to connect autonomous machines with operational workflows, enterprise systems, data infrastructure, fleet management, simulation, optimization, and business decision processes.
-
-The result is an architecture in which AI does not simply analyze the physical world. It can **perceive, understand, decide, coordinate, act, learn, and continuously improve within it.**
-
----
-
-## Beyond Conventional Mobile Robots
-
-The robotic systems currently under development at Hills Robotics should not be understood simply as conventional mobility robots.
-
-Our direction includes **high-performance autonomous outdoor robotic platforms** designed for demanding real-world missions and environments.
-
-These systems combine high-performance onboard computing, multi-modal sensing, autonomous navigation, real-time perception, localization, planning, safety systems, and Edge AI. At the infrastructure level, they can be connected to an Intelligence Cabinet providing On-Premise AI, GPU computing, fleet intelligence, data management, digital twins, simulation, training, and operational orchestration.
-
-This creates a distributed intelligence architecture spanning:
-
-**Physical Robot → Edge AI → Physical AI Spider Grid → Intelligence Cabinet / On-Premise AI → Cloud AI → Enterprise & Business Systems**
-
-Some next-generation outdoor autonomous platforms and related technologies are not yet presented on the current Hills Robotics public website.
-
-For information regarding these systems, please contact us directly.
+The **Physical AI Spider Grid (PAI-SG)** connects physical robotic systems with **Edge AI**, **On-Premise AI**, and **Cloud AI**. Edge AI supports local sensing, control, and physically deployed intelligence. On-Premise AI supports engineering validation, AI development, cross-robot learning, and collective computing. Cloud AI supports shared knowledge, large-scale collaboration, and lifecycle coordination. Autonomous driving software connects sensor information, scene understanding, behavior decisions, trajectory generation, and closed-loop control. Fleet knowledge and AI development may be shared across the grid, while time-critical vehicle safety remains the responsibility of on-robot controllers and validated local infrastructure.
 
 ---
 
 ## Global Collaboration
 
-Hills Robotics is currently participating in multiple projects in Korea and internationally.
-
-We are actively interested in building relationships with organizations that can complement our technology with **global sales networks, distribution channels, system integration capabilities, manufacturing ecosystems, AI infrastructure, robotics technologies, research capabilities, or strategic investment.**
-
-Several technology and business collaborations are already underway. Some partners, projects, system architectures, and commercial programs cannot be publicly disclosed because they are subject to confidentiality and business agreements.
-
-We believe that the emerging Physical AI ecosystem cannot be built by a single company.
-
-It requires a global network connecting robotics companies, AI researchers, semiconductor and computing companies, sensor manufacturers, software developers, universities, system integrators, industrial customers, investors, and global distribution partners.
-
-We have now begun our serious exploration of the **Physical AI frontier**, and we welcome connections with people and organizations who want to build this ecosystem together.
+The Statera Working Group welcomes robotics engineers, simulation developers, physical-AI researchers, educators, academic groups, and technical organizations interested in creating interoperable, measurable, and reproducible engineering foundations. Contributions should respect organizational confidentiality, intellectual property, and the boundaries between research demonstrations and validated products.
 
 ---
 
 ## Research, Contribution, and Donation
 
-The repositories of the Statera Working Group are intended to contribute to the broader technical discussion around Physical AI.
-
-Researchers, engineers, developers, companies, universities, and independent contributors interested in these subjects are welcome to connect with us.
-
-If you would like to collaborate on Physical AI or autonomous robotics, participate in research or technology development, discuss international business cooperation, propose technology or platform integration, contribute technical knowledge, or support this GitHub knowledge initiative through sponsorship or donation, please contact us.
+The materials in this repository support technical education, engineering research, and interdisciplinary knowledge exchange. Research contributions, technical partnerships, sponsorship, and donations supporting the broader initiative are welcome.
 
 ---
 
 ## Contact
 
 **Richard Minsoo Go**  
-Head of AI, Hills Robotics  
 Statera Working Group
 
 **Personal / Research Contact:**  
-gominsoo888@gmail.com
+[gominsoo888@gmail.com](mailto:gominsoo888@gmail.com)
 
-**Hills Robotics / Business Contact:**  
-minsoo.go@hillslogis.com
+**Professional / Business Contact (Hills Robotics):**  
+[minsoo.go@hillslogis.com](mailto:minsoo.go@hillslogis.com)
 
-**Hills Robotics:**  
-https://hillslogis.com/
-
-For inquiries regarding **next-generation outdoor autonomous robotic platforms, Physical AI Spider Grid, Intelligence Cabinet, Edge AI, or On-Premise AI architectures** that are not yet publicly presented on the company website, please contact us directly.
+**LinkedIn:**  
+[Richard Minsoo Go](https://www.linkedin.com/in/ACoAAE9zpOEBysVwMVitPiTSBZFTYakIHHJ9yEo)
 
 ---
 
-**Physical AI Spider Grid (PASG)**  
-*Connecting Physical Intelligence — From Edge to Collective Intelligence — For a Smarter Real World*
-
-**Many Robots · One Intelligence · A Smarter Tomorrow**
-
----
-
-# Statera Working Group — Physical AI 지식 프로젝트
-
-> **저장소 상태: 원고 업로드 진행 중**  
-> 현재 이 저장소의 원고 및 기술 자료를 준비하여 업로드하고 있습니다. 순차적으로 업데이트될 예정입니다.
-
-
-## 워킹 그룹 소개
-
-Statera Working Group은 **피지컬 AI(Physical AI), 자율주행 로보틱스(Autonomous Robotics), 체화 지능(Embodied Intelligence), 로봇 소프트웨어(Robot Software), AI 인프라(AI Infrastructure), 지능형 모빌리티(Intelligent Mobility)**에 관한 체계적인 기술 지식 체계를 구축하기 위한 오픈 기술 지식 프로젝트입니다.
-
-이 GitHub Organization의 저장소들은 차세대 Physical AI 시스템에 필요한 기술을 연구하고 정리하기 위한 기술 원고, 참조 아키텍처(Reference Architecture), 엔지니어링 연구 및 개념서 형태로 구성되고 있습니다.
-
-이 프로젝트는 **Hills Robotics의 Head of AI인 Richard Minsoo Go**가 주도하고 있으며, 인공지능 연구를 실제 물리 시스템에 적용 가능한 기술 구조로 연결하는 것을 중요한 목표로 하고 있습니다.
-
-우리가 연구하는 대상은 기존 로봇 기술에 한정되지 않습니다. 로봇이 엣지 AI(Edge AI), 온프레미스 AI(On-Premise AI), 파운데이션 모델(Foundation Model), 월드 모델(World Model), 시뮬레이션(Simulation), 데이터 인프라(Data Infrastructure), 플릿 인텔리전스(Fleet Intelligence), 기업 시스템(Enterprise System)과 연결된 지능형 물리 에이전트(Intelligent Physical Agent)로 발전하는 구조를 연구하고 있습니다.
-
----
-
-## Hills Robotics
-
-**Hills Robotics**는 대한민국 판교 기술 생태계를 기반으로 활동하는 로보틱스 기술 기업입니다.
-
-회사는 실내 자율주행 모바일 로봇(Autonomous Indoor Mobile Robot)을 기반으로 성장했으며, 자율주행(Autonomous Navigation), 지능형 이동 로봇(Intelligent Mobile Robot), 로봇 관리 시스템(Robot Management System), 다중 로봇 운영(Multi-Robot Operation) 기술을 개발해 왔습니다.
-
-현재 Hills Robotics의 기술 로드맵은 기존 실내 AMR의 범위를 크게 넘어가고 있습니다.
-
-우리는 실외 및 복잡한 실제 환경에서 운용할 수 있는 **고성능 자율주행 로봇 플랫폼(High-Performance Autonomous Robotic Platform)**을 개발하고 있습니다. 이러한 시스템에서는 인지(Perception), 위치추정(Localization), 경로계획(Planning), 제어(Control), 다중 센서 융합(Multi-Sensor Fusion), 실시간 AI 추론(Real-Time AI Inference), 안전(Safety), 플릿 인텔리전스(Fleet Intelligence)가 하나의 통합 시스템으로 동작해야 합니다.
-
-Hills Robotics는 소규모 엔지니어링 조직을 가진 스타트업입니다. 단순한 제조 규모의 경쟁보다는 로보틱스, 인공지능, 데이터 인프라와 실제 비즈니스 운영을 연결하는 고도화된 Physical AI 아키텍처 구축을 중요한 전략으로 추진하고 있습니다.
-
-회사 홈페이지:
-
-https://hillslogis.com/
-
----
-
-## Physical AI Spider Grid (PASG)
-
-![Physical AI Spider Grid](assets/Spider_Grid.png)
-
-**Physical AI Spider Grid(PASG)**는 자율주행 로봇, Edge AI, On-Premise AI, Cloud AI, 모빌리티 플랫폼과 기업 인텔리전스(Enterprise Intelligence)를 하나의 Physical AI 생태계로 연결하기 위한 우리의 아키텍처 비전입니다.
-
-Edge AI에서는 로봇에 직접 탑재된 컴퓨팅 시스템을 기반으로 인지, 센서 융합, 위치추정, 매핑, 경로계획, 제어, 안전 및 실시간 AI 추론을 수행합니다.
-
-On-Premise AI는 여러 로봇과 운영 환경을 연결하는 집단 지능(Collective Intelligence)을 담당합니다. 고성능 GPU 컴퓨팅, 데이터 레이크(Data Lake), 디지털 트윈(Digital Twin), 시뮬레이션, 학습(Training), 플릿 오케스트레이션(Fleet Orchestration), RMS 및 기업 시스템 연동 기능을 우리가 **Intelligence Cabinet**이라고 부르는 구조에 통합할 수 있습니다.
-
-Cloud AI는 이를 파운데이션 모델(Foundation Model), 글로벌 학습(Global Learning), 도메인 간 지식(Cross-Domain Knowledge), 대규모 모델 개발 및 분산 지능(Distributed Intelligence)의 영역으로 확장합니다.
-
-우리의 목표는 단순히 새로운 이동 로봇을 만드는 것이 아닙니다.
-
-우리는 실제 물리 시스템이 요구하는 결정론적 제어(Deterministic Control), 신뢰성(Reliability), 안전(Safety), 지연시간(Latency) 및 운영 제약을 충족하면서 **Edge AI와 On-Premise AI를 현대 인공지능 기술의 실용적 최전선까지 발전시키는 것**을 목표로 합니다.
-
-또한 Physical AI는 실제 비즈니스 문제와 연결될 때 더 큰 가치를 만들 수 있습니다. PASG는 자율 시스템을 운영 워크플로(Operational Workflow), 기업 시스템, 데이터 인프라, 플릿 관리, 시뮬레이션, 최적화 및 비즈니스 의사결정 과정과 연결하도록 설계되고 있습니다.
-
-궁극적으로 AI가 물리 세계를 단순히 분석하는 것을 넘어 **인지하고(Perceive), 이해하고(Understand), 판단하고(Decide), 협업하고(Coordinate), 행동하고(Act), 학습하며(Learn), 지속적으로 개선하는(Continuously Improve)** 구조를 만드는 것이 목표입니다.
-
----
-
-## 기존 모바일 로봇을 넘어
-
-현재 Hills Robotics가 개발하고 있는 로봇 시스템은 일반적인 이동형 로봇만으로 이해해서는 안 됩니다.
-
-우리의 개발 방향에는 실제 환경의 고난도 임무를 수행하기 위한 **고성능 실외 자율주행 로봇 플랫폼(High-Performance Outdoor Autonomous Robotic Platform)**이 포함되어 있습니다.
-
-이러한 시스템은 고성능 온보드 컴퓨팅(Onboard Computing), 다중 센서(Multi-Modal Sensing), 자율주행, 실시간 인지, 위치추정, 경로계획, 안전 시스템 및 Edge AI를 통합합니다. 인프라 계층에서는 Intelligence Cabinet을 통해 On-Premise AI, GPU 컴퓨팅, 플릿 인텔리전스, 데이터 관리, 디지털 트윈, 시뮬레이션, 학습 및 운영 오케스트레이션과 연결될 수 있습니다.
-
-전체 구조는 다음과 같은 분산 지능(Distributed Intelligence) 아키텍처로 발전합니다.
-
-**Physical Robot → Edge AI → Physical AI Spider Grid → Intelligence Cabinet / On-Premise AI → Cloud AI → Enterprise & Business Systems**
-
-현재 Hills Robotics 공식 홈페이지에는 이러한 차세대 실외 자율주행 플랫폼 및 일부 관련 기술이 아직 공개되어 있지 않습니다.
-
-관련 시스템에 대한 자세한 내용은 별도로 문의해 주시기 바랍니다.
-
----
-
-## 글로벌 협업
-
-Hills Robotics는 현재 한국뿐만 아니라 여러 글로벌 프로젝트를 진행하고 있습니다.
-
-특히 **글로벌 판매망(Global Sales Network), 유통 채널(Distribution Channel), 시스템 통합(System Integration), 제조 생태계(Manufacturing Ecosystem), AI 인프라, 로보틱스 기술, 연구 역량 또는 전략적 투자 역량**을 통해 상호 보완할 수 있는 글로벌 파트너와의 협력을 적극적으로 모색하고 있습니다.
-
-현재도 여러 기술 및 비즈니스 협력이 진행되고 있습니다. 다만 일부 파트너, 프로젝트, 시스템 아키텍처 및 상업 프로그램은 기밀유지 및 비즈니스 계약에 따라 공개할 수 없습니다.
-
-Physical AI 생태계는 한 회사만으로 구축할 수 없다고 생각합니다.
-
-로봇 기업, AI 연구자, 반도체 및 컴퓨팅 기업, 센서 제조사, 소프트웨어 개발자, 대학, 시스템 통합 기업, 산업 고객, 투자자 및 글로벌 유통 파트너가 연결되는 국제적인 네트워크가 필요합니다.
-
-우리는 이제 본격적으로 **Physical AI의 새로운 영역을 개척하기 시작했으며**, 이 생태계를 함께 만들어 갈 세계 각국의 기업과 전문가들의 연결을 환영합니다.
-
----
-
-## 연구·기여·후원
-
-Statera Working Group의 저장소들은 Physical AI에 관한 기술적 논의를 확장하고 지식을 축적하는 것을 목적으로 합니다.
-
-관련 분야의 연구자, 엔지니어, 개발자, 기업, 대학 및 독립 기여자의 참여와 교류를 환영합니다.
-
-Physical AI 및 자율주행 로보틱스 공동개발, 연구 협력, 글로벌 사업 협력, 기술 및 플랫폼 통합, GitHub 기술자료 기여 또는 본 GitHub 지식 프로젝트에 대한 후원 및 Donation에 관심이 있다면 연락해 주시기 바랍니다.
-
----
-
-## Contact
-
-**Richard Minsoo Go**  
-Head of AI, Hills Robotics  
-Statera Working Group
-
-**개인 / 연구 연락처:**  
-gominsoo888@gmail.com
-
-**Hills Robotics / 비즈니스 연락처:**  
-minsoo.go@hillslogis.com
-
-**Hills Robotics:**  
-https://hillslogis.com/
-
-현재 회사 홈페이지에 공개되지 않은 **차세대 실외 자율주행 로봇 플랫폼, Physical AI Spider Grid, Intelligence Cabinet, Edge AI 및 On-Premise AI 아키텍처**와 관련한 문의는 별도로 연락해 주시기 바랍니다.
-
----
-
-**Physical AI Spider Grid (PASG)**  
+**Physical AI Spider Grid (PAI-SG)**  
 *Connecting Physical Intelligence — From Edge to Collective Intelligence — For a Smarter Real World*
 
 **Many Robots · One Intelligence · A Smarter Tomorrow**
